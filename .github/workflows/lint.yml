@@ -1,0 +1,35 @@
+name: lint
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  shellcheck:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: shellcheck
+        run: |
+          shellcheck --version
+          shellcheck -x -S warning install.sh setup/lib/*.sh setup/modules/*.sh zsh/.local/bin/*
+
+  # The read-only path of install.sh must work on both OSes, including the
+  # bash 3.2 that macOS ships as /bin/bash.
+  smoke:
+    strategy:
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: syntax
+        run: for f in install.sh setup/lib/*.sh setup/modules/*.sh; do /bin/bash -n "$f"; done
+      - name: list modules
+        run: /bin/bash ./install.sh --list
+      - name: unknown module is rejected (must not fall through to a full run)
+        run: |
+          if /bin/bash ./install.sh no-such-module; then
+            echo "install.sh accepted an unknown module" >&2; exit 1
+          fi

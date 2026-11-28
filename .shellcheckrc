@@ -1,0 +1,5 @@
+# Resolve `source "$(dirname ...)/../lib/x.sh"` relative to each script.
+source-path=SCRIPTDIR
+external-sources=true
+# Single-quoted $vars are deliberate here (eval'd cleanup, envsubst '${HOME}').
+disable=SC2016
