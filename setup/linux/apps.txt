@@ -1,0 +1,38 @@
+# Linux app manifest — the Ubuntu counterpart to brew/Brewfile.
+# Installed by:  ./install.sh apps      (preview: setup/modules/90-apps.sh --dry-run)
+#
+# One app per line:
+#   apt     [repo=<recipe>] <package>...   apt package(s); repo= adds a vendor repo first
+#                                          (recipes: setup/lib/apt-repos.sh)
+#   deb     <package> <url>                standalone .deb, installed if <package> is missing
+#   snap    <name> [--classic]
+#   flatpak <app-id>                       from Flathub (flatpak is installed on first use)
+#
+# Uncomment to enable. Prefer apt repos: they update with `apt upgrade`.
+
+# --- Communication ---
+apt     repo=signal signal-desktop
+deb     discord      https://discord.com/api/download?platform=linux&format=deb
+deb     proton-mail  https://proton.me/download/mail/linux/ProtonMail-desktop-beta.deb
+snap    whatsapp-linux-app
+# snap    slack
+# flatpak me.proton.Pass
+
+# --- Dev / infra ---
+apt     repo=docker docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin
+deb     docker-desktop https://desktop.docker.com/linux/main/amd64/docker-desktop-amd64.deb
+apt     repo=tailscale tailscale
+# flatpak com.getpostman.Postman
+
+# --- Browsers ---
+apt     repo=chrome google-chrome-stable
+
+# --- Desktop / utilities ---
+apt     gnome-shell-extension-manager
+apt     bpytop
+# flatpak org.remmina.Remmina          # RDP client (stands in for Windows App)
+# flatpak org.inkscape.Inkscape
+# flatpak md.obsidian.Obsidian
+# flatpak com.dropbox.Client
+# flatpak com.protonvpn.www
+# flatpak com.valvesoftware.Steam
