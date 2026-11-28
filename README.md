@@ -20,36 +20,62 @@ The script needs only `sudo`, network access, and this repo. It is safe to re-ru
 sudo apt update && sudo apt install -y git
 
 git clone https://github.com/JaydotMurf/dotfiles.git ~/dev/dotfiles
-bash ~/dev/dotfiles/zsh/install.sh
+~/dev/dotfiles/install.sh                  # core setup
+~/dev/dotfiles/install.sh core apps keyd cac   # a full Ubuntu work machine
 ```
 
-What it does:
+`install.sh` runs modules from `setup/modules/`. Each one skips work that is
+already done, and each one is a standalone script you can run directly.
 
-1. **Ubuntu:** installs system packages with apt — Homebrew's build prerequisites, `zsh`, `stow`, `tmux`, full `vim`, `gettext-base`, `wl-clipboard`/`xclip`, `gnupg`, `pass`.
-2. Installs Homebrew (Linuxbrew on Ubuntu) if missing, then the core CLI tools.
-3. **Ubuntu:** makes zsh the login shell. **macOS:** fixes zsh completion directory permissions.
-4. Backs up any real file that would block a link to `<file>.pre-dotfiles.<timestamp>` — nothing is deleted.
-5. Links everything with `stow --no-folding`.
-6. Installs Claude Code if no `claude` is present — the Homebrew cask on macOS, the official native installer on Ubuntu.
-7. Generates `~/.gemini/config/skills.json` from `templates/`.
+```bash
+./install.sh --list           # modules for this OS, with descriptions
+./install.sh fonts vscode     # just these
+./install.sh all              # core + every extra for this OS
+./install.sh cac --check      # flags after a module name go to that module
+./install.sh apps --dry-run   # preview the app install
+```
+
+| Module | Group | OS | What it does |
+|--------|-------|----|--------------|
+| `packages` | core | Ubuntu | apt: Homebrew build prerequisites, `zsh`, `stow`, `tmux`, full `vim`, `gettext-base`, `wl-clipboard`/`xclip`, `gnupg`, `pass` |
+| `brew` | core | both | Homebrew (Linuxbrew on Ubuntu) + `uv fzf zoxide bat ripgrep glow gh` |
+| `shell` | core | both | Ubuntu: zsh as login shell. macOS: fix zsh completion dir permissions |
+| `dotfiles` | core | both | Back up anything in the way to `<file>.pre-dotfiles.<timestamp>`, then `stow --no-folding` |
+| `claude` | core | both | Claude Code if no `claude` is present (cask on macOS, native installer on Ubuntu) |
+| `templates` | core | both | Render `templates/` (e.g. `~/.gemini/config/skills.json`) |
+| `fonts` | core | both | FiraCode Nerd Font; set it in Ptyxis / GNOME Terminal unless you already chose a Nerd Font |
+| `vscode` | core | both | VS Code (Microsoft apt repo on Ubuntu, cask on macOS) |
+| `apps` | extra | Ubuntu | Desktop apps from `setup/linux/apps.txt`, the Ubuntu counterpart to the Brewfile |
+| `keyd` | extra | Ubuntu | Mac-style shortcuts: Alt acts as Cmd, Super as Option (`--uninstall` to undo) |
+| `cac` | extra | Ubuntu | DoD CAC: Chrome, DoD PKI certs (signature-verified), OpenSC, pcscd; `--check` diagnoses |
+
+Logs go to `~/.local/state/linux-setup/logs/`. A failed step prints its last
+20 log lines.
 
 Then, by hand, per machine:
 
 - Open a new terminal (on Ubuntu, log out and back in so the login shell change applies).
 - `gh auth login` — git uses `gh` as its HTTPS credential helper.
 - `claude` — sign in to Claude Code on first run.
-- Install a [Nerd Font](https://www.nerdfonts.com/) and select it in the terminal.
 - Create the machine-local files below as needed.
 
 zinit plugins and tmux plugins (TPM) install themselves on first launch.
 
+### Mac-style keyboard on Ubuntu (`keyd`)
+
+The key next to the spacebar works like Cmd: Cmd+C/V/T/W/Q, Cmd+Space for
+search, Cmd+Tab to switch apps, Cmd+arrows for line start/end. Super works
+like Option (Option+arrows move by word). Physical Ctrl is unchanged, so
+Ctrl+C still interrupts in a terminal. In terminals, Cmd+C/V copy and paste
+through `keyd-application-mapper`; the module prints the one-time steps. The
+full map is in `setup/linux/keyd/default.conf`. If the keyboard ever
+misbehaves, press Backspace+Escape+Enter together to stop keyd remapping.
+
 ### After pulling changes
 
 ```bash
-cd ~/dev/dotfiles && stow --no-folding -R -t ~ zsh vim git tmux
+cd ~/dev/dotfiles && ./install.sh dotfiles templates
 ```
-
-Re-running `install.sh` does the same and also regenerates templated files.
 
 ## What gets linked
 
@@ -57,7 +83,6 @@ Re-running `install.sh` does the same and also regenerates templated files.
 |---------|--------|--------|
 | `zsh` | `zsh/.zshrc` | `~/.zshrc` |
 | `zsh` | `zsh/.p10k.zsh` | `~/.p10k.zsh` |
-| `zsh` | `zsh/install.sh` | `~/install.sh` |
 | `zsh` | `zsh/.local/bin/{tmux-sessionizer,agent-pane,agent-pane-state}` | `~/.local/bin/…` |
 | `vim` | `vim/.vimrc` | `~/.vimrc` |
 | `git` | `git/.gitconfig` | `~/.gitconfig` |
@@ -70,6 +95,7 @@ Not stowed:
 |------|---------|
 | `templates/skills.json.tmpl` | Rendered with `envsubst` to `~/.gemini/config/skills.json` — it needs an absolute path, and `$HOME` differs between macOS and Linux. |
 | `brew/Brewfile` | macOS package manifest: `brew bundle --file=brew/Brewfile`. |
+| `setup/` | Bootstrap modules (`modules/`), shared shell library (`lib/`), Ubuntu app manifest and keyd config (`linux/`). |
 | `docs/cheatsheet.md` | Key-binding and alias reference; view with the `cheat` shell function. |
 
 ### Why `--no-folding`
@@ -100,7 +126,7 @@ symlink into this repo. When one does, move what it added into
 | | macOS | Ubuntu |
 |---|---|---|
 | Homebrew prefix | `/opt/homebrew` | `/home/linuxbrew/.linuxbrew` |
-| System packages | Homebrew | apt (see `install.sh`) |
-| App manifest | `brew/Brewfile` | — |
+| System packages | Homebrew | apt (see `setup/modules/10-packages.sh`) |
+| App manifest | `brew/Brewfile` | `setup/linux/apps.txt` |
 | Clipboard | built in | `wl-clipboard` (Wayland), `xclip` (X11) |
 | Login shell | zsh by default | set by `install.sh` |
