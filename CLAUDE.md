@@ -43,6 +43,7 @@ brew bundle --file=brew/Brewfile
 | `templates/` | not stowed | `skills.json.tmpl` — rendered by the `templates` module via `envsubst` to `~/.gemini/config/skills.json` (Antigravity skills registry; needs an absolute path, so it cannot be stowed) |
 | `brew/`   | not stowed | `Brewfile` — macOS package manifest |
 | `docs/`   | not stowed | `cheatsheet.md` and troubleshooting notes |
+| `test/`   | not stowed | `verify.sh` (read-only post-install checks, one `verify_<module>` each), `vm/` (libvirt test VM: `create.sh`, `run.sh`) |
 
 ## Architecture Notes
 
@@ -112,6 +113,7 @@ Copy an existing module in `setup/modules/` and keep its shape:
 - Header: a comment block (shown by `--help`) plus `# @os linux|macos|any`, `# @group core|extra`, `# @desc <one line>`. Core modules run by default; extras only when named.
 - `set -euo pipefail`, source `../lib/common.sh`, call `require_not_root` and `init_log`, wrap each action in `run_step "<label>" <function>`, and skip with `skip "..."` when the work is already done. Re-running must be safe.
 - Third-party apt repos go in `setup/lib/apt-repos.sh`, reusing the vendor's file name and keyring path (apt refuses duplicate repos with different `Signed-By`).
+- Add a `verify_<name>` function to `test/verify.sh` that checks the module's result without changing anything. `verify.sh` reports a module with no checks as a failure.
 
 Pitfalls (each one has bitten this repo):
 
@@ -119,3 +121,14 @@ Pitfalls (each one has bitten this repo):
 - Never end a pipeline in `grep -q` (`cmd | grep -q x`). Under `pipefail`, grep exits on the first match, the writer gets SIGPIPE, and the test reports *false*. Use `grep x >/dev/null`.
 - Don't `die` inside `< <(...)` process substitution; it exits only that subshell. Capture with `out=$(fn) || exit 1`.
 - Don't end a function with `[[ cond ]] && cmd`; when the condition is false, the function returns failure. Use `if`.
+- `sudo -v` prompts even under passwordless sudo on Ubuntu (the `%sudo` rule needs a password). Use `sudo_keepalive`, which tries `sudo -n true` first.
+
+## Testing
+
+```bash
+./test/verify.sh [module|core|all]   # read-only checks on the current machine
+./test/vm/run.sh [module...]         # clean VM: revert, install, verify, re-run, compare
+./test/vm/run.sh --keep keyd         # leave the VM up to inspect
+```
+
+`run.sh` reverts the libvirt VM `dotfiles-test` to its `fresh` snapshot, copies the working tree (uncommitted changes included) to `~/dev/dotfiles` in the VM, runs `./install.sh -y`, runs `verify.sh`, then runs `install.sh` a second time and fails if packages, `$HOME` links, apt sources or the login shell changed. Results land in `~/.local/state/linux-setup/test-vm/runs/<timestamp>/`. Build the VM once with `test/vm/create.sh` (manual Ubuntu install as user `tester`, then `--finalize`). Run the VM test before opening a PR that touches a module.

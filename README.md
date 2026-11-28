@@ -131,6 +131,10 @@ symlink into this repo. When one does, move what it added into
 | Clipboard | built in | `wl-clipboard` (Wayland), `xclip` (X11) |
 | Login shell | zsh by default | set by `install.sh` |
 
+## Testing
+
+`./test/vm/run.sh` installs into a clean Ubuntu VM (libvirt/KVM), checks every module with `test/verify.sh`, then runs the install again to prove a re-run changes nothing. Set the VM up once with `./test/vm/create.sh`. See `CLAUDE.md` for details.
+
 ## Roadmap
 
 Scope, phases, and decisions: [docs/prd/implementation-plan.md](docs/prd/implementation-plan.md).

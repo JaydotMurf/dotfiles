@@ -164,7 +164,7 @@ Each step is sized to be one PR.
 | 0.1 | ~~Merge PR #2~~ | ✅ 2026-11-28 (rebase-merged) |
 | 0.2 | ~~Remove VMware Workstation~~ (broken on kernel 7.0, replaced by KVM) | ✅ 2026-11-28 |
 | 0.3 | ~~Add a LICENSE~~ (MIT) | ✅ 2026-11-28 |
-| 0.4 | Protect `main`: require PRs and the `lint` checks; no force pushes | GitHub branch rule active |
+| 0.4 | ~~Protect `main`~~: ruleset `protect-main` requires a PR, the `lint` checks (strict), linear history; no force pushes or deletion; no bypass | ✅ 2026-11-28 |
 | 0.5 | Add this PRD to `docs/prd/` and link it from the README | Merged (same PR as 0.3) |
 
 **Risks:** none significant.
@@ -178,11 +178,11 @@ and core modules are checked in CI on every PR.
 
 | Step | Work | Done when |
 |------|------|-----------|
-| 1.1 | **Host setup:** install `libvirt-daemon-system virt-manager virtinst`; add the user to the `libvirt` group; download the Ubuntu 26.04.1 desktop ISO and check its SHA256 | `virsh list` works without sudo |
-| 1.2 | **Golden VM:** `test/vm/create.sh` (UEFI, 4 GB RAM, 4 vCPU, 40 GB disk); one manual install (user, password, enable SSH); snapshot `fresh` | `virsh snapshot-list` shows `fresh` |
-| 1.3 | **`test/verify.sh`:** checks after an install, one function per module (login shell is zsh; stow links resolve into the repo; `code`, `brew`, `claude` exist; the font is known to fontconfig; keyd is active; cac `--check` passes). Read-only, exits non-zero on failure | Runs on the host; reports pass/fail per module |
-| 1.4 | **`test/vm/run.sh [modules]`:** revert `fresh`, boot, wait for SSH, copy the working tree, run `./install.sh -y <modules>`, run `verify.sh`, fetch the log, shut down | One command produces a pass/fail and a log |
-| 1.5 | **Second-run check:** `run.sh` runs install twice and fails if the second run changes anything | Re-running is proven safe |
+| 1.1 | **Host setup:** install `libvirt-daemon-system virt-manager virtinst`; add the user to the `libvirt` group; download the Ubuntu 26.04.1 desktop ISO and check its SHA256 | `virsh list` works without sudo · ✅ 2026-11-28 |
+| 1.2 | **Golden VM:** `test/vm/create.sh` (UEFI, 6 GB RAM, 4 vCPU, 40 GB disk; the 26.04 installer stalls at 4 GB); one manual install (user, password, enable SSH); snapshot `fresh` | `virsh snapshot-list` shows `fresh` · ✅ 2026-11-28 |
+| 1.3 | **`test/verify.sh`:** checks after an install, one function per module (login shell is zsh; stow links resolve into the repo; `code`, `brew`, `claude` exist; the font is known to fontconfig; keyd is active; cac `--check` passes). Read-only, exits non-zero on failure | Runs on the host; reports pass/fail per module · ✅ 2026-11-28 |
+| 1.4 | **`test/vm/run.sh [modules]`:** revert `fresh`, boot, wait for SSH, copy the working tree, run `./install.sh -y <modules>`, run `verify.sh`, fetch the log, shut down | One command produces a pass/fail and a log · ✅ 2026-11-28 |
+| 1.5 | **Second-run check:** `run.sh` runs install twice and fails if the second run changes anything | Re-running is proven safe · ✅ 2026-11-28 |
 | 1.6 | **Docker tier:** `test/docker/Dockerfile` (ubuntu:26.04 + systemd + a non-root sudo user); CI job runs `packages brew dotfiles templates claude vscode` + `verify.sh` | CI job green on PRs |
 | 1.7 | **CAC passthrough:** `test/vm/usb-reader.xml` (vendor `04e6`, product `5116`); `run.sh --with-reader` | `cac --check` passes inside the VM |
 | 1.8 | **Manual checklist** `test/MANUAL.md`: what only a person can judge (keyd feel, GNOME shortcuts, terminal copy/paste, the font looks right) | Checklist exists, linked from the PR template |
