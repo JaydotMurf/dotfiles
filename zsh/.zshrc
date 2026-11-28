@@ -36,8 +36,6 @@ zinit snippet OMZP::kubectl
 zinit cdreplay -q
 
 ## 5. CORE SYSTEM SETTINGS
-export EDITOR='code --wait'
-export VISUAL='code --wait'
 HISTFILE=~/.zsh_history
 HISTSIZE=10000
 SAVEHIST=10000
@@ -74,6 +72,14 @@ if [[ -x /opt/homebrew/bin/brew ]]; then
     eval "$(/opt/homebrew/bin/brew shellenv)"
 elif [[ -x /home/linuxbrew/.linuxbrew/bin/brew ]]; then
     eval "$(/home/linuxbrew/.linuxbrew/bin/brew shellenv)"
+fi
+
+# Editor: VS Code when its CLI is on PATH (checked after brew shellenv, where
+# the macOS cask links `code`), else vim, so `git commit` always has an editor.
+if command -v code &> /dev/null; then
+    export EDITOR='code --wait' VISUAL='code --wait'
+else
+    export EDITOR=vim VISUAL=vim
 fi
 command -v zoxide &> /dev/null && eval "$(zoxide init zsh)"
 
