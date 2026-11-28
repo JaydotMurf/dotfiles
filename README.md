@@ -130,3 +130,11 @@ symlink into this repo. When one does, move what it added into
 | App manifest | `brew/Brewfile` | `setup/linux/apps.txt` |
 | Clipboard | built in | `wl-clipboard` (Wayland), `xclip` (X11) |
 | Login shell | zsh by default | set by `install.sh` |
+
+## Roadmap
+
+Scope, phases, and decisions: [docs/prd/implementation-plan.md](docs/prd/implementation-plan.md).
+
+## License
+
+[MIT](LICENSE)
