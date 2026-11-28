@@ -9,8 +9,12 @@ Personal dotfiles managed with [GNU Stow](https://www.gnu.org/software/stow/). S
 ## Key Commands
 
 ```bash
-# Full bootstrap (apt packages on Linux, Homebrew, deps, stow, templates). Safe to re-run.
-bash zsh/install.sh
+# Bootstrap: core modules for this OS. Safe to re-run.
+./install.sh
+./install.sh --list                  # modules, groups (core/extra), OS
+./install.sh core apps keyd cac      # + Ubuntu extras
+./install.sh cac --check             # flags after a module name go to that module
+bash setup/modules/70-fonts.sh       # any module also runs standalone
 
 # Restow after pulling changes (run from ~/dev/dotfiles). Always --no-folding.
 stow --no-folding -R -t ~ zsh vim git tmux
@@ -30,11 +34,13 @@ brew bundle --file=brew/Brewfile
 
 | Directory | Stowed to | Contents |
 |-----------|-----------|----------|
-| `zsh/`    | `~`       | `.zshrc`, `.p10k.zsh`, `install.sh`, `.local/bin/{tmux-sessionizer,agent-pane,agent-pane-state}` |
+| `zsh/`    | `~`       | `.zshrc`, `.p10k.zsh`, `.local/bin/{tmux-sessionizer,agent-pane,agent-pane-state}` |
 | `git/`    | `~`       | `.gitconfig`, `.gitconfig-openclaw` |
 | `vim/`    | `~`       | `.vimrc` |
 | `tmux/`   | `~`       | `.tmux.conf` |
-| `templates/` | not stowed | `skills.json.tmpl` — rendered by `install.sh` via `envsubst` to `~/.gemini/config/skills.json` (Antigravity skills registry; needs an absolute path, so it cannot be stowed) |
+| `install.sh` | not stowed | Bootstrap entry point; runs `setup/modules/*.sh` |
+| `setup/`  | not stowed | `modules/NN-<name>.sh` (one per setup task), `lib/common.sh` (output, `run_step`, sudo keep-alive, apt helpers), `lib/apt-repos.sh` (vendor apt repo recipes), `linux/apps.txt` (Ubuntu app manifest), `linux/keyd/` (Mac-style keymap) |
+| `templates/` | not stowed | `skills.json.tmpl` — rendered by the `templates` module via `envsubst` to `~/.gemini/config/skills.json` (Antigravity skills registry; needs an absolute path, so it cannot be stowed) |
 | `brew/`   | not stowed | `Brewfile` — macOS package manifest |
 | `docs/`   | not stowed | `cheatsheet.md` and troubleshooting notes |
 
@@ -61,9 +67,9 @@ so personal-account remotes authenticate via the gh credential helper (requires 
 
 **Git credential helper**: `.gitconfig` calls `gh auth git-credential` through a small shell function that probes `/opt/homebrew/bin`, `/home/linuxbrew/.linuxbrew/bin`, and `/usr/bin` before falling back to `PATH`. Do not run `gh auth setup-git` — it rewrites the tracked file with an absolute path that only works on the machine it ran on.
 
-**Cross-platform**: `install.sh` branches on `uname -s` for Darwin vs Linux and bootstraps a bare Ubuntu install. On Linux, apt provides the system layer (Homebrew build prerequisites, `zsh`, `stow`, `tmux`, full `vim`, `gettext-base`, `wl-clipboard`/`xclip`, `gnupg`, `pass`) and the script sets zsh as the login shell; the CLI tools (`uv`, `fzf`, `zoxide`, `bat`, `ripgrep`, `glow`, `gh`) come from Linuxbrew so versions match the Macs. Claude Code is installed after stowing, and only when no `claude` exists: the `claude-code@latest` cask on macOS, the native installer (`curl -fsSL https://claude.ai/install.sh | bash`, lands in `~/.local/bin`) on Linux; the script warns if that installer touched the tracked `.zshrc`. Zsh permission fixes are macOS-only. In `.zshrc`, anything OS- or tool-dependent is guarded (`[[ -x ... ]]` / `command -v`) so a machine missing a tool still gets a clean shell; `ls` color flags branch on `$OSTYPE` because GNU `ls -G` means "hide group", not color.
+**Cross-platform**: modules declare `# @os linux|macos|any`, and `install.sh` runs only the ones for the current OS. It bootstraps a bare Ubuntu install. On Linux, apt provides the system layer (Homebrew build prerequisites, `zsh`, `stow`, `tmux`, full `vim`, `gettext-base`, `wl-clipboard`/`xclip`, `gnupg`, `pass`) and the script sets zsh as the login shell; the CLI tools (`uv`, `fzf`, `zoxide`, `bat`, `ripgrep`, `glow`, `gh`) come from Linuxbrew so versions match the Macs. Claude Code is installed after stowing, and only when no `claude` exists: the `claude-code@latest` cask on macOS, the native installer (`curl -fsSL https://claude.ai/install.sh | bash`, lands in `~/.local/bin`) on Linux; the script warns if that installer touched the tracked `.zshrc`. Zsh permission fixes are macOS-only. In `.zshrc`, anything OS- or tool-dependent is guarded (`[[ -x ... ]]` / `command -v`) so a machine missing a tool still gets a clean shell; `ls` color flags branch on `$OSTYPE` because GNU `ls -G` means "hide group", not color.
 
-Before linking, `install.sh` backs up any real file that would block a link to `<file>.pre-dotfiles.<timestamp>` and replaces hand-made absolute symlinks (stow refuses to adopt those and aborts).
+Before linking, the `dotfiles` module backs up any real file that would block a link to `<file>.pre-dotfiles.<timestamp>` and replaces hand-made absolute symlinks (stow refuses to adopt those and aborts).
 
 ## Cheat Sheet
 
@@ -95,5 +101,21 @@ tmux source ~/.tmux.conf
 
 1. Create a new subdirectory matching the file structure relative to `~` (e.g., `newapp/.config/newapp/config`).
 2. Run `stow --no-folding -t ~ newapp` from `~/dev/dotfiles`.
-3. Add the new stow target to the `PACKAGES` array in `install.sh` so it's included in future bootstraps.
-4. If the file needs an absolute path (`$HOME` differs between macOS and Linux), do not stow it — add a `templates/<file>.tmpl` and an `envsubst` step in `install.sh` instead.
+3. Add the new stow target to the `PACKAGES` array in `setup/modules/40-dotfiles.sh` so it's included in future bootstraps.
+4. If the file needs an absolute path (`$HOME` differs between macOS and Linux), do not stow it — add a `templates/<file>.tmpl` and an `envsubst` step in `setup/modules/60-templates.sh` instead.
+
+## Adding a Setup Module
+
+Copy an existing module in `setup/modules/` and keep its shape:
+
+- Name it `NN-<name>.sh`; `NN` sets run order, `<name>` is what `./install.sh <name>` matches.
+- Header: a comment block (shown by `--help`) plus `# @os linux|macos|any`, `# @group core|extra`, `# @desc <one line>`. Core modules run by default; extras only when named.
+- `set -euo pipefail`, source `../lib/common.sh`, call `require_not_root` and `init_log`, wrap each action in `run_step "<label>" <function>`, and skip with `skip "..."` when the work is already done. Re-running must be safe.
+- Third-party apt repos go in `setup/lib/apt-repos.sh`, reusing the vendor's file name and keyring path (apt refuses duplicate repos with different `Signed-By`).
+
+Pitfalls (each one has bitten this repo):
+
+- `run_step` runs its command in a `set -e` subshell. A step cannot set globals for later steps, and must not call `make_workdir`/`add_cleanup` (subshells skip the EXIT trap); do those in `main`.
+- Never end a pipeline in `grep -q` (`cmd | grep -q x`). Under `pipefail`, grep exits on the first match, the writer gets SIGPIPE, and the test reports *false*. Use `grep x >/dev/null`.
+- Don't `die` inside `< <(...)` process substitution; it exits only that subshell. Capture with `out=$(fn) || exit 1`.
+- Don't end a function with `[[ cond ]] && cmd`; when the condition is false, the function returns failure. Use `if`.
