@@ -91,7 +91,10 @@ require_not_root() {
 
 # Ask for sudo once and keep the timestamp fresh until this script exits.
 sudo_keepalive() {
-    sudo -v || die "sudo authentication failed."
+    # Try non-interactively first: with passwordless sudo (CI, the test VM)
+    # `sudo -v` still prompts, because Ubuntu's %sudo rule needs a password
+    # and -v checks every matching rule.
+    sudo -n true 2>/dev/null || sudo -v || die "sudo authentication failed."
     ( while kill -0 "$$" 2>/dev/null; do sudo -n true 2>/dev/null; sleep 50; done ) &
     _SUDO_KEEPALIVE_PID=$!
     add_cleanup 'kill "$_SUDO_KEEPALIVE_PID" 2>/dev/null || true'
